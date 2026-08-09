@@ -46,7 +46,10 @@ public abstract class AbstractWeatherProvider {
     private static final String URL_PLACES =
             "https://secure.geonames.org/searchJSON?name_startsWith=%s&lang=%s&username=shuttercat&maxRows=20";
     private static final String URL_LOCALITY =
-            "https://secure.geonames.org/extendedFindNearbyJSON?lat=%f&lng=%f&lang=%s&username=shuttercat";
+            "https://secure.geonames.org/findNearbyPlaceNameJSON?lat=%f&lng=%f&lang=%s&style=FULL&username=shuttercat";
+    private static final String[] LOCALITY_KEYS = {
+            "name", "adminName3", "adminName2", "adminName1"
+    };
     protected static final String PART_COORDINATES =
             "lat=%f&lon=%f";
 
@@ -68,33 +71,37 @@ public abstract class AbstractWeatherProvider {
         if (DEBUG) Log.d("WeatherService:" + tag, msg);
     }
 
-    private String getCoordinatesLocalityWithGoogle(String coordinate) {
-        double latitude = Double.valueOf(coordinate.substring(4, coordinate.indexOf("&")));
-        double longitude = Double.valueOf(coordinate.substring(coordinate.indexOf("lon=") + 4));
+    private String getCoordinatesLocalityWithGeocoder(double latitude, double longitude) {
         Geocoder geocoder = new Geocoder(mContext.getApplicationContext(), Locale.getDefault());
         try {
             List<Address> listAddresses = geocoder.getFromLocation(latitude, longitude, 1);
-            if(listAddresses != null && listAddresses.size() > 0){
+            if (listAddresses != null && !listAddresses.isEmpty()) {
                 Address a = listAddresses.get(0);
-                return TextUtils.isEmpty(a.getLocality()) ? a.getAdminArea() : a.getLocality();
+                if (!TextUtils.isEmpty(a.getLocality())) {
+                    return a.getLocality();
+                }
+                if (!TextUtils.isEmpty(a.getSubAdminArea())) {
+                    return a.getSubAdminArea();
+                }
+                return a.getAdminArea();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.w(TAG, "geocoder failed", e);
         }
         return null;
     }
 
     protected String getCoordinatesLocality(String coordinate) {
-        String cityGoogle = getCoordinatesLocalityWithGoogle(coordinate);
-        if (!TextUtils.isEmpty(cityGoogle)) {
-            return cityGoogle;
-        }
         double latitude = Double.valueOf(coordinate.substring(4, coordinate.indexOf("&")));
         double longitude = Double.valueOf(coordinate.substring(coordinate.indexOf("lon=") + 4));
-        Log.d(TAG, "getCoordinatesLocality " + latitude + " " + longitude);
+
+        String city = getCoordinatesLocalityWithGeocoder(latitude, longitude);
+        if (!TextUtils.isEmpty(city)) {
+            return city;
+        }
 
         String lang = Locale.getDefault().getLanguage().replaceFirst("_", "-");
-        String url = String.format(URL_LOCALITY, latitude, longitude, lang);
+        String url = String.format(Locale.US, URL_LOCALITY, latitude, longitude, lang);
         String response = retrieve(url);
         if (response == null) {
             return null;
@@ -102,35 +109,12 @@ public abstract class AbstractWeatherProvider {
         log(TAG, "URL = " + url + " returning a response of " + response);
 
         try {
-            JSONObject jsonResults = new JSONObject(response);
-            if (jsonResults.has("address")) {
-                JSONObject address = jsonResults.getJSONObject("address");
-                String city = address.getString("placename");
-                String area = address.getString("adminName2");
-                if (!TextUtils.isEmpty(city)) {
-                    return city;
-                }
-                if (!TextUtils.isEmpty(area)) {
-                    return area;
-                }
-            } else if (jsonResults.has("geonames")) {
-                JSONArray jsonResultsArray = jsonResults.getJSONArray("geonames");
-                int count = jsonResultsArray.length();
-
-                for (int i = count - 1; i >= 0; i--) {
-                    JSONObject geoname = jsonResultsArray.getJSONObject(i);
-                    String fcode = geoname.getString("fcode");
-                    String name = geoname.getString("name");
-                    if (TextUtils.isEmpty(name)) {
-                        continue;
-                    }
-                    if (fcode.equals("ADM3")) {
-                        return name;
-                    }
-                    if (fcode.equals("ADM2")) {
-                        return name;
-                    }
-                    if (fcode.equals("ADM1")) {
+            JSONArray places = new JSONObject(response).optJSONArray("geonames");
+            if (places != null && places.length() > 0) {
+                JSONObject place = places.getJSONObject(0);
+                for (String key : LOCALITY_KEYS) {
+                    String name = place.optString(key);
+                    if (!TextUtils.isEmpty(name)) {
                         return name;
                     }
                 }

@@ -76,7 +76,7 @@ public class LocationBrowseActivity extends CollapsingToolbarBaseActivity {
     };
 
     private static final String URL_PLACES =
-            "https://secure.geonames.org/searchJSON?name_startsWith=%s&lang=%s&username=omnijaws&maxRows=20";
+            "https://secure.geonames.org/searchJSON?name_startsWith=%s&lang=%s&username=shuttercat&maxRows=20";
 
     private class LocationBrowseItem {
         private String mCityExt;

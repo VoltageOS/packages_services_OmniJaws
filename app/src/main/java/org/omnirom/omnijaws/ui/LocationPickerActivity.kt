@@ -78,7 +78,7 @@ class LocationPickerActivity : ComponentActivity() {
         internal const val PREF_KEY_RECENT_LOCATIONS = "recent_locations"
         internal const val MAX_RECENT_LOCATIONS = 5
         internal const val URL_PLACES =
-            "https://secure.geonames.org/searchJSON?name_startsWith=%s&lang=%s&username=omnijaws&maxRows=20"
+            "https://secure.geonames.org/searchJSON?name_startsWith=%s&lang=%s&username=shuttercat&maxRows=20"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
